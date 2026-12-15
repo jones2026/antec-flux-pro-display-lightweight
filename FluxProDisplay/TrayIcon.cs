@@ -36,6 +36,11 @@ internal sealed unsafe class TrayIcon : IDisposable
     private Action? _onTick;
     private bool _added;
 
+    /// <summary>
+    /// raised when Windows settings change (e.g. the taskbar switches between light and dark).
+    /// </summary>
+    public Action? SettingsChanged { get; set; }
+
     public TrayIcon(string tooltip, nint icon, Func<IReadOnlyList<MenuEntry>> buildMenu)
     {
         if (_instance != null) throw new InvalidOperationException("only one tray icon is supported");
@@ -201,6 +206,10 @@ internal sealed unsafe class TrayIcon : IDisposable
                     case CallbackMessage when (uint)(lParam & 0xFFFF) == WM_RBUTTONUP:
                         tray.ShowMenu();
                         return 0;
+
+                    case WM_SETTINGCHANGE:
+                        tray.SettingsChanged?.Invoke();
+                        break;
 
                     case WM_DESTROY:
                         KillTimer(hwnd, TimerId);

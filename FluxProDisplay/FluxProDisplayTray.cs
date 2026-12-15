@@ -16,8 +16,7 @@ public sealed class FluxProDisplayTray : IDisposable
     private readonly int _productId;
 
     private readonly TrayIcon _trayIcon;
-    private readonly nint _iconConnected;
-    private readonly nint _iconDisconnected;
+    private readonly ThermometerIcon _thermometer;
 
     private DisplayConnection? _device;
     private byte[]? _payload;
@@ -50,9 +49,15 @@ public sealed class FluxProDisplayTray : IDisposable
 
         StartupTask.MigrateSettings();
 
-        _iconConnected = TrayIcon.LoadIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "icon_connected.ico"));
-        _iconDisconnected = TrayIcon.LoadIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "icon_disconnected.ico"));
-        _trayIcon = new TrayIcon(BuildTooltip(), _iconDisconnected, BuildMenu);
+        _thermometer = new ThermometerIcon(configuration.AppSettings.CpuWarningTemps, configuration.AppSettings.GpuWarningTemps);
+        _trayIcon = new TrayIcon(BuildTooltip(), _thermometer.Update(false, null, null), BuildMenu);
+
+        // light/dark taskbar switch: redraw the outline in the matching colour
+        _trayIcon.SettingsChanged = () =>
+        {
+            _thermometer.Invalidate();
+            _trayIcon.SetIcon(_thermometer.Update(_connected, _cpuTemp, _gpuTemp));
+        };
     }
 
     /// <summary>
@@ -125,7 +130,8 @@ public sealed class FluxProDisplayTray : IDisposable
     private string BuildTooltip()
     {
         var status = _connected ? "Connected" : "Not Connected";
-        return $"Flux Pro Display: {status}\nCPU {FormatTemp(_cpuTemp)}   GPU {FormatTemp(_gpuTemp)}";
+        var text = $"Flux Pro Display: {status}\nCPU {FormatTemp(_cpuTemp)}   GPU {FormatTemp(_gpuTemp)}";
+        return _connected ? text + $"\nIcon: {_thermometer.Source}" : text;
     }
 
     private static string FormatTemp(float? temperature) =>
@@ -138,8 +144,7 @@ public sealed class FluxProDisplayTray : IDisposable
         _trayIcon.Dispose();
         _device?.Dispose();
         _monitor.Dispose();
-        Native.Win32.DestroyIcon(_iconConnected);
-        Native.Win32.DestroyIcon(_iconDisconnected);
+        _thermometer.Dispose();
     }
 
     private void Tick()
@@ -186,7 +191,7 @@ public sealed class FluxProDisplayTray : IDisposable
             }
 
             _connected = _device != null;
-            _trayIcon?.SetIcon(_connected ? _iconConnected : _iconDisconnected);
+            _trayIcon?.SetIcon(_thermometer.Update(_connected, _cpuTemp, _gpuTemp));
             _trayIcon?.SetTooltip(BuildTooltip());
         }
         catch (Exception ex)

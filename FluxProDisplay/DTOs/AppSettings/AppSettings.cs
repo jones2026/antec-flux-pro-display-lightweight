@@ -5,6 +5,12 @@ public class AppSettings
     public int PollingInterval { get; set; }
     public string VendorId { get; set; } = null!;
     public string ProductId { get; set; } = null!;
+    /// <summary>
+    /// tray thermometer colour thresholds in °C: yellow, orange, red.
+    /// </summary>
+    public int[] CpuWarningTemps { get; set; } = [60, 75, 85];
+    public int[] GpuWarningTemps { get; set; } = [60, 70, 80];
+
     public int VendorIdInt => ParseHexString(VendorId);
     public int ProductIdInt => ParseHexString(ProductId);
 

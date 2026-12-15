@@ -37,6 +37,7 @@ How each change contributed, measured as the work progressed:
 - **CPU temperature straight from PawnIO.** The fork loads PawnIO's signed `AMDFamily17` module and reads the Tctl register (SMN `0x59800`) with the same formula LibreHardwareMonitor uses, holding the shared `Global\Access_PCI` mutex so it can run alongside HWiNFO, FanControl or LHM. LibreHardwareMonitor also read every core's clocks, power and voltages each tick; that is gone.
 - **Direct HID writes.** HidLibrary's `Write()` checks `IsConnected` first, which enumerates every HID device on the system; the app also called `IsConnected` itself, so that was two full device scans per tick. HidLibrary now only finds the display once, and writes go to a handle kept open. A failed write (unplug, sleep) reconnects on the next tick.
 - **No WinForms.** The tray icon, menu and message boxes use the Win32 API directly (`Shell_NotifyIcon`, `TrackPopupMenuEx`, `MessageBoxW`). The menu is rebuilt each time it opens, and the tray tooltip shows the connection status and both temperatures.
+- **Thermometer tray icon.** Drawn in code (4×4 supersampled, no drawing library) and only redrawn when its fill step, colour band, theme or size changes; the previous icon is destroyed each time, so GDI objects stay flat.
 - **Native AOT.** With WinForms gone, the app compiles to a single native exe. The "Start with Windows" task is now managed with the built-in `schtasks.exe`, since the TaskScheduler package's COM interop doesn't work under Native AOT; the task it creates is the same as before (elevated at logon, no time limit). `appsettings.json` is read with the System.Text.Json source generator.
 
 ## What this fork does not support
@@ -51,6 +52,16 @@ If you need those, use the [upstream project](https://github.com/shroudedhorizon
 1. Extract the files anywhere, for example `C:\Program Files\antecfluxprodisplay`, and run `FluxProDisplay.exe`. It needs Administrator rights to read the CPU temperature through PawnIO.
 2. If the PawnIO driver is missing or outdated, the app offers to install it.
 3. The app appears in the [system tray](https://dsurf.net/images/W11-HiddenIcons01-B.png). Right-click it for the GPU choice, "Start with Windows" and Quit. Antec's iUnity must not be running at the same time.
+
+### Tray icon
+The tray icon is a thermometer that follows whichever of the CPU and GPU is further into its warning range. Its fill level rises with temperature and its colour shows the band: green, yellow, orange, red. Hover over it for both temperatures and which one the icon is showing. An empty grey thermometer with a red dot means the display isn't connected. The outline is white on a dark taskbar and black on a light one.
+
+The colour thresholds (°C, for yellow, orange and red) are set in `appsettings.json`:
+
+```json
+"CpuWarningTemps": [60, 75, 85],
+"GpuWarningTemps": [60, 70, 80]
+```
 
 ## Building
 Releases are built by GitHub Actions on a Windows runner: pushing a tag such as `v2.4.1-lean.1` builds the Native AOT version and attaches it to a release, with the tag (minus the `v`) as the app version.
