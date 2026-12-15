@@ -1,5 +1,7 @@
 name: Latest Release
 
+# push a tag like v2.4.1-lean.1 to build a Native AOT release; the tag (minus the leading v)
+# becomes the app version shown in the tray menu
 on:
   push:
     tags:
@@ -10,7 +12,13 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Native AOT can only produce a Windows exe on Windows; the runner image includes the
+    # Visual Studio C++ build tools it needs
+    runs-on: windows-latest
+
+    defaults:
+      run:
+        shell: pwsh
 
     steps:
     - uses: actions/checkout@v6
@@ -21,24 +29,39 @@ jobs:
         dotnet-version: 10.0.x
 
     - name: Restore dependencies
-      run: dotnet restore
+      run: dotnet restore FluxProDisplay -r win-x64
 
     - name: Disable debug in appsettings.json for release
       run: |
-        jq '.AppInfo.Debug = false' FluxProDisplay/appsettings.json > tmp.json && mv tmp.json FluxProDisplay/appsettings.json
+        jq '.AppInfo.Debug = false' FluxProDisplay/appsettings.json > tmp.json
+        Move-Item tmp.json FluxProDisplay/appsettings.json -Force
 
-    - name: Build and publish
-      run: dotnet publish -c Release -r win-x64 -p:SelfContained=false -p:Version=${GITHUB_REF#refs/tags/v} --property:PublishDir=$(pwd)/publish
+    - name: Build and publish (Native AOT)
+      run: |
+        $version = $env:GITHUB_REF_NAME -replace '^v', ''
+        # DebugType=none: no .pdb and no build-machine path embedded in the exe
+        dotnet publish FluxProDisplay -c Release -r win-x64 `
+          -p:PublishAot=true -p:PublishSingleFile=false -p:DebugType=none `
+          -p:Version=$version `
+          -p:PublishDir="$PWD/publish"
 
     - name: Zip published output
       run: |
-        cd $(pwd)/publish
-        zip -r ../antecfluxprodisplay.zip .
-        cd ..
+        # the native linker still writes a symbols file; it isn't needed to run the app
+        Get-ChildItem publish -Filter *.pdb | Remove-Item
+        Compress-Archive -Path publish/* -DestinationPath antecfluxprodisplay.zip
 
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v3
       with:
         files: antecfluxprodisplay.zip
+        body: |
+          Native AOT build of this fork: a single native exe, no .NET runtime needed.
+          Reads AMD Ryzen CPU temperatures (through the PawnIO driver) and NVIDIA GPU temperatures (through NVML) only.
+          Intel CPUs and AMD/Intel GPUs read as blank. For those, use the upstream project: https://github.com/shroudedhorizon/antec-flux-pro-display-lightweight
+
+          On a Ryzen 7 9800X3D + RTX 5070 Ti, compared with upstream v2.4.1: 38.9 MB vs 99.4 MB working set, and about 0.011% vs 2.46% of one CPU core. Details are in the README.
+
+          Install: extract anywhere (for example C:\Program Files\antecfluxprodisplay) and run FluxProDisplay.exe as administrator. Antec iUnity must not be running at the same time.
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

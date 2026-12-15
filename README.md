@@ -53,7 +53,9 @@ If you need those, use the [upstream project](https://github.com/shroudedhorizon
 3. The app appears in the [system tray](https://dsurf.net/images/W11-HiddenIcons01-B.png). Right-click it for the GPU choice, "Start with Windows" and Quit. Antec's iUnity must not be running at the same time.
 
 ## Building
-A Native AOT build needs the .NET 10 SDK and the Visual Studio C++ build tools (Desktop development with C++), and has to be built on Windows:
+Releases are built by GitHub Actions on a Windows runner: pushing a tag such as `v2.4.1-lean.1` builds the Native AOT version and attaches it to a release, with the tag (minus the `v`) as the app version.
+
+Building locally with Native AOT needs the .NET 10 SDK and the Visual Studio C++ build tools (Desktop development with C++), and has to be built on Windows:
 
 ```
 dotnet publish FluxProDisplay -c Release -r win-x64 -p:PublishAot=true -p:PublishSingleFile=false

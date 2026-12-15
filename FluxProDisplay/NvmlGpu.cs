@@ -46,7 +46,13 @@ internal sealed unsafe class NvmlGpu
         var gpus = new List<NvmlGpu>();
         if (_initialized) return gpus;
 
-        if (!NativeLibrary.TryLoad("nvml.dll", typeof(NvmlGpu).Assembly, DllImportSearchPath.System32, out _library))
+        // current drivers install nvml.dll in System32; drivers from before ~2019 kept it under NVSMI
+        var legacyPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            "NVIDIA Corporation", "NVSMI", "nvml.dll");
+
+        if (!NativeLibrary.TryLoad("nvml.dll", typeof(NvmlGpu).Assembly, DllImportSearchPath.System32, out _library) &&
+            !NativeLibrary.TryLoad(legacyPath, out _library))
         {
             Logger.LogError(new DllNotFoundException("nvml.dll not found: no NVIDIA driver, GPU temperature unavailable"));
             return gpus;
